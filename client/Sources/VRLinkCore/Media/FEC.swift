@@ -10,11 +10,11 @@
 /// XOR of a fixed subset of data sub-blocks, and stripe recovery solves that linear system
 /// over GF(2) for any missing sub-blocks.
 
-enum FEC {
-    static let dataPerStripe = 8
+public enum FEC {
+    public static let dataPerStripe = 8
     static let subBlocks = 8
     static let subBlockSize = 128
-    static let packetSize = subBlocks * subBlockSize
+    public static let packetSize = subBlocks * subBlockSize
 
     /// qSource[j][r]: which sub-block of data packet j feeds sub-block r of Q.
     private static let qSource: [[Int]] = [
@@ -88,7 +88,7 @@ enum FEC {
     }
 
     /// Computes the P and Q parity packets for eight 1024-byte data packets.
-    static func encode(_ data: [Bytes]) -> (p: Bytes, q: Bytes) {
+    public static func encode(_ data: [Bytes]) -> (p: Bytes, q: Bytes) {
         var parity = [Bytes(), Bytes()]
         for (row, terms) in equations.enumerated() {
             var block = Bytes(repeating: 0, count: subBlockSize)

@@ -32,6 +32,11 @@ public struct ProtoWriter {
 
     public mutating func bool(_ field: Int, _ value: Bool) { varint(field, value ? 1 : 0) }
 
+    public mutating func fixed64(_ field: Int, _ value: UInt64) {
+        varint(UInt64(field << 3 | 1))
+        bytes.append(integer: value)
+    }
+
     public mutating func bytes(_ field: Int, _ value: Bytes) {
         varint(UInt64(field << 3 | 2))
         varint(UInt64(value.count))

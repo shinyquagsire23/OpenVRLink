@@ -460,7 +460,7 @@ public final class Panel {
 
     private func streaming(_ state: ClientModel.State) {
         igDummy(0, 60 * unit)
-        if let target = state.target { centered(target.kind == .steam ? target.name : target.name + " (WiVRn)", dim: true) }
+        if let target = state.target { centered(target.title, dim: true) }
         igSpacing()
         igFontScale(1.2)
         if igTextWidth(state.status) < igAvailableWidth() { centered(state.status) } else { igTextWrapped(state.status) }

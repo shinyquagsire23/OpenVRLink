@@ -77,6 +77,14 @@ multicast sends fail without an Apple entitlement (1022 unicast probes across a
 `/22` subnet returned a normal `MsgStatus` reply). See
 [../client-architecture.md](../client-architecture.md).
 
+## OpenVRLink port (UDP 27136)
+
+OpenVRLink clients also send discovery probes to UDP port 27136 (`Broadcast.openVRLinkPort`).
+`openvrlink-host` (`server/`) speaks the same Remote Play broadcast protocol on 27136 so it can run on a
+machine where Steam already binds 27036. When a host replies, the client records the source port and uses
+it for pairing and session requests. If `openvrlink-host` binds 27036 as well (when Steam is not running)
+and replies on both ports, the client deduplicates by `client_id` and lists the host once.
+
 ## Negative results
 
 - On one occasion, immediately after a streaming session was cut short by

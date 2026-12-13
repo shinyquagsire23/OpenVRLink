@@ -22,7 +22,7 @@ public final class UDPSocket {
     /// initialization fails if the interface does not exist or the port is
     /// unavailable.
     public init?(interface: String? = nil, localPort: UInt16? = nil) {
-        descriptor = socket(AF_INET, SOCK_DGRAM, 0)
+        descriptor = socket(AF_INET, datagramSocket, 0)
         if descriptor < 0 { return nil }
         if let interface {
             #if canImport(Darwin)
@@ -167,6 +167,15 @@ public final class UDPSocket {
         var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
         inet_ntop(AF_INET, &address.sin_addr, &text, socklen_t(text.count))
         return (bytes, String(cString: text))
+    }
+
+    /// Receives a single datagram along with the sender's IP address and UDP port.
+    public func receiveFromEndpoint(timeout seconds: Double) -> (bytes: Bytes, sender: String, port: UInt16)? {
+        var address = sockaddr_in()
+        guard let bytes = receive(timeout: seconds, sender: &address) else { return nil }
+        var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        inet_ntop(AF_INET, &address.sin_addr, &text, socklen_t(text.count))
+        return (bytes, String(cString: text), UInt16(bigEndian: address.sin_port))
     }
 
     /// Clamps a duration in seconds to a non-negative `poll()` timeout in milliseconds.

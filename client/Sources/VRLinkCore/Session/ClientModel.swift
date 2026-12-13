@@ -30,6 +30,9 @@ public final class ClientModel {
             self.name = name ?? address
         }
 
+        /// Display name formatted with the host type suffix, matching the host picker.
+        public var title: String { FoundHost.title(name: name, kind: kind, port: port) }
+
         public init(_ host: FoundHost) {
             self.init(kind: host.kind, address: host.address, port: host.port, name: host.name)
         }

@@ -96,7 +96,7 @@ public final class DataLink {
     /// Opens a TCP listener on `address` (4-byte network-order IPv4), or returns `nil` if binding fails.
     public init?(address: Bytes, offers: [ControllerModelSet], log: @escaping (String) -> Void) {
         guard address.count == 4 else { return nil }
-        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        let descriptor = socket(AF_INET, streamSocket, 0)
         guard descriptor >= 0 else { return nil }
         var own = sockaddr_in()
         own.sin_family = sa_family_t(AF_INET)

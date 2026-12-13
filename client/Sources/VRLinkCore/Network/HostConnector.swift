@@ -57,24 +57,25 @@ public struct HostConnector {
 
     /// Connects to the host at `address`, pairs if necessary, and returns an unstarted session
     /// along with the host's display name. Returns nil if canceled via `cancelled`. `port`
-    /// overrides the default port for WiVRn hosts.
+    /// overrides the default port for WiVRn hosts, or selects a specific UDP port for Steam-protocol
+    /// discovery (defaulting to Steam on 27036 if both Steam and an OpenVRLink host respond).
     public func connect(_ kind: HostKind, address: String, port: UInt16? = nil,
                         profile: DeviceProfile) throws -> (session: any StreamingSession, hostName: String)? {
         switch kind {
-        case .steam: return try steam(address, profile: profile)
+        case .steam: return try steam(address, port: port, profile: profile)
         case .wivrn: return try wivrn(address, port: port ?? WiVRn.defaultPort, profile: profile)
         }
     }
 
     /// Reaches a Steam host, pairs with it if needed, and requests a streaming session.
-    private func steam(_ address: String, profile: DeviceProfile) throws -> (session: any StreamingSession, hostName: String)? {
+    private func steam(_ address: String, port: UInt16?, profile: DeviceProfile) throws -> (session: any StreamingSession, hostName: String)? {
         let identity = Identity()
         show("Looking for \(address)")
         var reached: (socket: UDPSocket, host: SteamHost, interface: String?)?
         while reached == nil {
             if cancelled() { return nil }
             do {
-                reached = try Broadcast.reach(address: address, deviceID: identity.deviceID, preferring: preferredInterfaces())
+                reached = try Broadcast.reach(address: address, deviceID: identity.deviceID, preferring: preferredInterfaces(), port: port)
             } catch BroadcastError.noReply where keepLooking {
                 continue
             }
@@ -92,7 +93,7 @@ public struct HostConnector {
                                             cancelled: cancelled, showBusy: {
                 show("\(host.hostname) is still showing an earlier PIN prompt; close it in Steam there")
             }, showPIN: { pin in
-                show("Enter PIN \(pin) in Steam on \(host.hostname)")
+                show(host.isOpenVRLinkHost ? "Enter PIN \(pin) on \(host.hostname)" : "Enter PIN \(pin) in Steam on \(host.hostname)")
             })
             if !paired { return nil }
             show("Paired; asking \(host.hostname) for a session")

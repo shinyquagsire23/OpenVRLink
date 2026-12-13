@@ -20,11 +20,19 @@ public struct FoundHost: Identifiable, Equatable {
         self.port = port
     }
 
-    public var id: String { kind.rawValue + " " + address }
+    public var id: String { kind.rawValue + " " + address + (port.map { ":\($0)" } ?? "") }
 
-    /// Display label for the host picker; appends `"(WiVRn)"` so a machine running both Steam and WiVRn is
-    /// distinguishable.
-    public var title: String { kind == .steam ? name : name + " (WiVRn)" }
+    /// Display label for the host picker. Appends `"(WiVRn)"` or `"(OpenVRLink)"` to distinguish multiple
+    /// hosts running on the same machine.
+    public var title: String { FoundHost.title(name: name, kind: kind, port: port) }
+
+    /// Formats a display title, labeling Steam-protocol hosts on non-default ports as `"(OpenVRLink)"`.
+    public static func title(name: String, kind: HostKind, port: UInt16?) -> String {
+        switch kind {
+        case .wivrn: return name + " (WiVRn)"
+        case .steam: return port == nil || port == Broadcast.port ? name : name + " (OpenVRLink)"
+        }
+    }
 }
 
 /// Discovered DNS-SD service resolved to a host and port.
@@ -115,7 +123,11 @@ public final class HostFinder {
                 if !busy(), let socket = UDPSocket() {
                     let found = Broadcast.discover(socket, deviceID: identity.deviceID)
                         .filter(\.offersVRLink).sorted { $0.hostname < $1.hostname }
-                    update { self.steamHosts = found.map { FoundHost(name: $0.hostname, address: $0.address, kind: .steam) } }
+                    update {
+                        self.steamHosts = found.map {
+                            FoundHost(name: $0.hostname, address: $0.address, kind: .steam, port: $0.isOpenVRLinkHost ? $0.port : nil)
+                        }
+                    }
                 }
                 Thread.sleep(forTimeInterval: HostFinder.steamInterval)
             }

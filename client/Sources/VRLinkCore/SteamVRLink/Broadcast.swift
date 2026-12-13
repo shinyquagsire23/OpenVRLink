@@ -12,6 +12,11 @@ public struct SteamHost {
     public let hostname: String
     /// Whether the host advertises VR Link support (SteamVR installed with a hardware encoder).
     public let offersVRLink: Bool
+    /// UDP port the host replied from (`Broadcast.port` for Steam, or `Broadcast.openVRLinkPort` for `openvrlink-host`).
+    public let port: UInt16
+
+    /// True if the host replied from a port other than Steam's default 27036.
+    public var isOpenVRLinkHost: Bool { port != Broadcast.port }
 }
 
 /// Parsed connection parameters from the host's session response string
@@ -61,20 +66,27 @@ public enum BroadcastError: Error, CustomStringConvertible {
 }
 
 public enum Broadcast {
-    static let port: UInt16 = 27036
+    /// Default Steam Remote Play UDP port (mutable so loopback tests can override it).
+    nonisolated(unsafe) public static var port: UInt16 = 27036
+    /// Alternate UDP port used by `openvrlink-host` so it can run alongside Steam without conflicting with
+    /// port 27036. Clients probe both ports during discovery.
+    nonisolated(unsafe) public static var openVRLinkPort: UInt16 = 27136
     static let magic: Bytes = [0xFF, 0xFF, 0xFF, 0xFF, 0x21, 0x4C, 0x5F, 0xA0]
 
     // ERemoteClientBroadcastMsg
-    static let discovery: UInt64 = 0, status: UInt64 = 1
-    static let streamingRequest: UInt64 = 5, streamingResponse: UInt64 = 6
-    static let proofRequest: UInt64 = 7, proofResponse: UInt64 = 8
-    static let authorizationRequest: UInt64 = 3, authorizationResponse: UInt64 = 4
-    static let authorizationConfirmed: UInt64 = 14, authorizationCancel: UInt64 = 9
+    public static let discovery: UInt64 = 0, status: UInt64 = 1
+    public static let streamingRequest: UInt64 = 5, streamingResponse: UInt64 = 6
+    public static let proofRequest: UInt64 = 7, proofResponse: UInt64 = 8
+    public static let authorizationRequest: UInt64 = 3, authorizationResponse: UInt64 = 4
+    public static let authorizationConfirmed: UInt64 = 14, authorizationCancel: UInt64 = 9
+    public static let streamingCancel: UInt64 = 10
 
-    static func datagram(deviceID: UInt64, type: UInt64, body: Bytes) -> Bytes {
+    /// Builds a broadcast datagram. Hosts set `instanceID` to a random per-process ID in outgoing headers.
+    public static func datagram(deviceID: UInt64, type: UInt64, body: Bytes, instanceID: UInt64? = nil) -> Bytes {
         var header = ProtoWriter()
         header.varint(1, deviceID)
         header.varint(2, type)
+        if let instanceID { header.varint(3, instanceID) }
         var out = magic
         out.append(integer: UInt32(header.bytes.count))
         out.append(contentsOf: header.bytes)
@@ -84,7 +96,7 @@ public enum Broadcast {
     }
 
     /// Parses a broadcast packet into its sender client ID, message type, and protobuf body.
-    static func parse(_ datagram: Bytes) -> (clientID: UInt64, type: UInt64, body: ProtoMessage)? {
+    public static func parse(_ datagram: Bytes) -> (clientID: UInt64, type: UInt64, body: ProtoMessage)? {
         guard datagram.count >= 16, Bytes(datagram.prefix(8)) == magic else { return nil }
         let headerLength = Int(datagram.integer(at: 8) as UInt32)
         let bodyStart = 12 + headerLength + 4
@@ -98,11 +110,12 @@ public enum Broadcast {
         return (clientID, header.varint(2) ?? 0, body)
     }
 
-    private static func host(from reply: (bytes: Bytes, sender: String)) -> SteamHost? {
+    private static func host(from reply: (bytes: Bytes, sender: String, port: UInt16)) -> SteamHost? {
         guard let message = parse(reply.bytes), message.type == status else { return nil }
         return SteamHost(address: reply.sender, clientID: message.clientID,
                          hostname: message.body.string(4) ?? "",
-                         offersVRLink: message.body.varint(26) == 1)   // vr_link_caps: available
+                         offersVRLink: message.body.varint(26) == 1,   // vr_link_caps: available
+                         port: reply.port)
     }
 
     private static func probe(deviceID: UInt64) -> Bytes {
@@ -111,31 +124,38 @@ public enum Broadcast {
         return datagram(deviceID: deviceID, type: discovery, body: body.bytes)
     }
 
-    public static func findHost(_ socket: UDPSocket, address: String, deviceID: UInt64, wait: Double = 2) throws -> SteamHost {
-        socket.send(probe(deviceID: deviceID), host: address, port: port)
-        let deadline = Date().addingTimeInterval(wait)
+    /// Probes `address` for a VR Link host. When `port` is nil, probes both `Broadcast.port` and
+    /// `Broadcast.openVRLinkPort`, preferring Steam if both reply.
+    public static func findHost(_ socket: UDPSocket, address: String, deviceID: UInt64, wait: Double = 2,
+                                port wanted: UInt16? = nil) throws -> SteamHost {
+        for port in wanted.map({ [$0] }) ?? [port, openVRLinkPort] { socket.send(probe(deviceID: deviceID), host: address, port: port) }
+        var deadline = Date().addingTimeInterval(wait)
+        var other: SteamHost?
         while Date() < deadline {
-            if let reply = socket.receiveFrom(timeout: deadline.timeIntervalSinceNow),
-               reply.sender == address, let found = host(from: reply) {
-                return found
-            }
+            guard let reply = socket.receiveFromEndpoint(timeout: deadline.timeIntervalSinceNow),
+                  reply.sender == address, let found = host(from: reply) else { continue }
+            if wanted != nil || !found.isOpenVRLinkHost { return found }
+            // Wait briefly in case Steam also replies on 27036 before returning the OpenVRLink host.
+            if other == nil { deadline = min(deadline, Date().addingTimeInterval(0.15)) }
+            other = found
         }
+        if let other { return other }
         throw BroadcastError.noReply
     }
 
     /// Probes a host at a known IP address, trying each network interface in `preferred`
     /// (such as wired Ethernet interfaces) before falling back to default system routing.
     /// Returns the working socket, the discovered host, and the bound interface name if any.
-    public static func reach(address: String, deviceID: UInt64, preferring preferred: [String])
+    public static func reach(address: String, deviceID: UInt64, preferring preferred: [String], port: UInt16? = nil)
         throws -> (socket: UDPSocket, host: SteamHost, interface: String?) {
         for interface in preferred {
             if let socket = UDPSocket(interface: interface),
-               let host = try? findHost(socket, address: address, deviceID: deviceID, wait: 0.5) {
+               let host = try? findHost(socket, address: address, deviceID: deviceID, wait: 0.5, port: port) {
                 return (socket, host, interface)
             }
         }
         guard let socket = UDPSocket() else { throw BroadcastError.noReply }
-        return (socket, try findHost(socket, address: address, deviceID: deviceID), nil)
+        return (socket, try findHost(socket, address: address, deviceID: deviceID, port: port), nil)
     }
 
     /// Discovers Steam hosts on the local network by sending unicast probes to every IP
@@ -143,11 +163,16 @@ public enum Broadcast {
     /// entitlement on Apple platforms; hosts respond to unicast probes identically.
     public static func discover(_ socket: UDPSocket, deviceID: UInt64, wait: Double = 1.5) -> [SteamHost] {
         let datagram = probe(deviceID: deviceID)
-        for address in UDPSocket.localSubnetAddresses() { socket.send(datagram, host: address, port: port) }
+        for address in UDPSocket.localSubnetAddresses() {
+            socket.send(datagram, host: address, port: port)
+            socket.send(datagram, host: address, port: openVRLinkPort)
+        }
         var found: [UInt64: SteamHost] = [:]
         let deadline = Date().addingTimeInterval(wait)
         while Date() < deadline {
-            if let reply = socket.receiveFrom(timeout: deadline.timeIntervalSinceNow), let host = host(from: reply) {
+            if let reply = socket.receiveFromEndpoint(timeout: deadline.timeIntervalSinceNow), let host = host(from: reply) {
+                // When openvrlink-host binds both 27036 and 27136, keep the 27136 entry so it is labeled as OpenVRLink.
+                if let known = found[host.clientID], known.isOpenVRLinkHost, !host.isOpenVRLinkHost { continue }
                 found[host.clientID] = host
             }
         }
@@ -197,7 +222,7 @@ public enum Broadcast {
         request.varint(5, requestID)
 
         func cancel() {
-            socket.send(datagram(deviceID: identity.deviceID, type: authorizationCancel, body: []), host: host.address, port: port)
+            socket.send(datagram(deviceID: identity.deviceID, type: authorizationCancel, body: []), host: host.address, port: host.port)
         }
         showPIN(pin)
         var busy = false
@@ -205,7 +230,7 @@ public enum Broadcast {
         let deadline = now() + 300
         while now() < deadline {
             socket.send(datagram(deviceID: identity.deviceID, type: authorizationRequest, body: request.bytes),
-                        host: host.address, port: port)
+                        host: host.address, port: host.port)
             let resendAt = now() + 3      // vrlink repeats every 3 s
             while now() < resendAt {
                 if cancelled() {
@@ -246,7 +271,7 @@ public enum Broadcast {
                 var confirmed = ProtoWriter()
                 confirmed.varint(1, 0)
                 socket.send(datagram(deviceID: identity.deviceID, type: authorizationConfirmed, body: confirmed.bytes),
-                            host: host.address, port: port)
+                            host: host.address, port: host.port)
                 return true
             }
         }
@@ -270,7 +295,7 @@ public enum Broadcast {
 
         func send(_ type: UInt64, _ body: Bytes) {
             socket.send(datagram(deviceID: identity.deviceID, type: type, body: body),
-                        host: host.address, port: port)
+                        host: host.address, port: host.port)
         }
 
         func now() -> Double { Double(Uptime.nanoseconds) / 1e9 }

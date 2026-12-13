@@ -453,7 +453,7 @@ struct EntryView: View {
                         ForEach(connection.hosts) { host in
                             Button { stream(from: host.address, kind: host.kind) } label: {
                                 // A machine running both Steam and WiVRn will appear twice, so label WiVRn entries.
-                                hostTile(host.kind == .steam ? host.name : host.name + " (WiVRn)", glyph: "desktopcomputer")
+                                hostTile(host.title, glyph: "desktopcomputer")
                             }
                             .buttonBorderShape(.roundedRectangle(radius: 24))
                         }

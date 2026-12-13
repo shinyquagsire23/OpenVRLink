@@ -12,6 +12,13 @@ import Foundation
 @_exported import Glibc
 #endif
 
+// glibc declares socket types as an enum, whereas Darwin and Bionic define them as plain integers.
+#if canImport(Glibc)
+let streamSocket = Int32(SOCK_STREAM.rawValue), datagramSocket = Int32(SOCK_DGRAM.rawValue)
+#else
+let streamSocket = SOCK_STREAM, datagramSocket = SOCK_DGRAM
+#endif
+
 // Thin wrappers around POSIX `connect` and `send` so they are not shadowed by methods of the same name
 // on `TCPSocket` and `UDPSocket`.
 

@@ -8,15 +8,15 @@ import Foundation
 // docs/svl-tracking-input/poses.md).
 
 /// Fixed constants in the SVL pose message (docs/svl-tracking-input/poses.md).
-enum PoseMessage {
+public enum PoseMessage {
     /// Protocol version in byte 0. The host drops pose messages with any other
     /// value and logs "svl protocol version mismatch. Server expects 10".
-    static let protocolVersion: UInt8 = 0x0A
+    public static let protocolVersion: UInt8 = 0x0A
     /// Byte 2 is always 0x20 in captures; its meaning is unknown, and the host
     /// streams normally when sent 0.
-    static let unknownConstant: UInt8 = 0x20
+    public static let unknownConstant: UInt8 = 0x20
     /// Holdoff flag in byte 3. Non-zero asks the host to pause streaming; we always send 0.
-    static let noHoldoff: UInt8 = 0
+    public static let noHoldoff: UInt8 = 0
     /// Client minor version at the start of the HMD input block (followed by
     /// 8 reserved zero bytes, flags, and a 0xFF trailer byte).
     ///
@@ -27,24 +27,24 @@ enum PoseMessage {
     /// message formats, and answering link probes. If a client reports version
     /// 14 without publishing the capabilities value, the host never activates
     /// the headset.
-    static let minorVersion: UInt32 = 14
-    static let hmdInputReserved = 8
-    static let hmdInputFlagNothingInHands: UInt8 = 0x08
-    static let hmdInputTrailer: UInt8 = 0xFF
+    public static let minorVersion: UInt32 = 14
+    public static let hmdInputReserved = 8
+    public static let hmdInputFlagNothingInHands: UInt8 = 0x08
+    public static let hmdInputTrailer: UInt8 = 0xFF
 }
 
 /// Layout and constants for a single device's `PackedPose_t` entry in a pose message.
-enum PackedPose {
-    static let size = 88
+public enum PackedPose {
+    public static let size = 88
     /// Byte offset of the 16-bit tracking result field, followed immediately by the state byte.
-    static let trackingResultOffset = 0x34
+    public static let trackingResultOffset = 0x34
     /// Tracking result codes (inferred from OpenVR's `ETrackingResult`).
-    static let trackingUninitialized: UInt16 = 1
-    static let trackingRunningOK: UInt16 = 200
+    public static let trackingUninitialized: UInt16 = 1
+    public static let trackingRunningOK: UInt16 = 200
     /// Device states: 0 = no device (default for a zeroed pose), 1 = located but not fully valid, 2 = valid.
-    static let stateValid: UInt8 = 2
+    public static let stateValid: UInt8 = 2
     /// Identity device-from-pose offset (xyz position followed by wxyz quaternion).
-    static let identityOffset: [Float] = [0, 0, 0, 1, 0, 0, 0]
+    public static let identityOffset: [Float] = [0, 0, 0, 1, 0, 0, 0]
 }
 
 /// Runs an SVL streaming session on its own dedicated thread, invoking
@@ -1008,26 +1008,28 @@ public final class StreamSession: StreamingSession {
 /// SVLRoot::SymmetricTimingUpdate (docs/svl-timing/clock-sync.md): tracks the
 /// smallest believable (local - peer) clock difference, in microseconds. The
 /// 32-bit wrapping multiplies are part of vrlink's original behavior.
-struct ClockOffset {
-    private(set) var offset: Int32 = 0
+public struct ClockOffset {
+    public init() {}
+
+    public private(set) var offset: Int32 = 0
     private var confidence: Int32 = 0
-    var confident: Bool { confidence > 0 }
+    public var confident: Bool { confidence > 0 }
 
     /// Host's most recent `(peer - local)` clock offset estimate. Because each
     /// side's estimate includes one-way transit delay, summing `offset` and
     /// `peerOffset` cancels the clock difference and leaves the round-trip time.
     private var peerOffset: Int32 = 0
     /// Estimated round-trip latency in microseconds.
-    var roundTrip: Int32 { confident ? offset &+ peerOffset : 0 }
+    public var roundTrip: Int32 { confident ? offset &+ peerOffset : 0 }
     /// Recent worst packet delay relative to the minimum observed transit time
     /// plus half the RTT, in microseconds. Decays by `peakDecay` per packet
     /// and is clamped to `peakLimit`.
-    private(set) var peakDelay: Int32 = 0
+    public private(set) var peakDelay: Int32 = 0
     /// Decay step and cap for `peakDelay`. The host configures decay via value
     /// 0x1c, which has been 1000 in every capture.
-    static let peakDecay: Int32 = 1000, peakLimit: Int32 = 100_000
+    public static let peakDecay: Int32 = 1000, peakLimit: Int32 = 100_000
 
-    mutating func update(peerTime: UInt32, peerOffset: Int32, localTime: Int32) {
+    public mutating func update(peerTime: UInt32, peerOffset: Int32, localTime: Int32) {
         self.peerOffset = peerOffset
         follow(peerTime: peerTime, localTime: localTime)
         let delay = (localTime &- (offset &+ Int32(bitPattern: peerTime))) &+ roundTrip / 2

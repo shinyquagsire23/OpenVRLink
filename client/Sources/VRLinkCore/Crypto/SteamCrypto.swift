@@ -60,14 +60,16 @@ public enum SteamCrypto {
     /// One side of the PIN-masked X25519 exchange that pairing runs: each
     /// public key travels XORed with SHA-256 of the PIN, and the shared secret
     /// is SHA-256 of the curve output.
-    struct KeyExchange {
+    public struct KeyExchange {
         private let agreement = Primitives.KeyAgreement()
 
-        func maskedPublicKey(pin: String) -> Bytes {
+        public init() {}
+
+        public func maskedPublicKey(pin: String) -> Bytes {
             xor(agreement.publicKey, sha256(Bytes(pin.utf8)))
         }
 
-        func sharedSecret(maskedPeerKey: Bytes, pin: String) -> Bytes? {
+        public func sharedSecret(maskedPeerKey: Bytes, pin: String) -> Bytes? {
             guard maskedPeerKey.count == 32,
                   let shared = agreement.shared(with: xor(maskedPeerKey, sha256(Bytes(pin.utf8))))
             else { return nil }

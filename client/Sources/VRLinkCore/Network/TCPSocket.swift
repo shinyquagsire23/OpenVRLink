@@ -13,7 +13,7 @@ public final class TCPSocket {
     /// `timeout` seconds. Pass `interface` to bind the socket to a specific
     /// network interface, or nil to use default system routing.
     public init?(address: String, port: UInt16, timeout: Double = 5, interface: String? = nil) {
-        descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        descriptor = socket(AF_INET, streamSocket, 0)
         if descriptor < 0 { return nil }
         if let interface {
             #if canImport(Darwin)
@@ -126,7 +126,7 @@ public final class TCPSocket {
     public static func resolve(_ host: String) -> String? {
         var hints = addrinfo()
         hints.ai_family = AF_INET
-        hints.ai_socktype = SOCK_STREAM
+        hints.ai_socktype = streamSocket
         var list: UnsafeMutablePointer<addrinfo>?
         guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return nil }
         defer { freeaddrinfo(list) }

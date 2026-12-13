@@ -37,6 +37,7 @@ cd client/android
 |---|---|
 | [`docs/`](docs/README.md) | protocol docs |
 | [`client/`](client/README.md) | Swift client, not a ton of platform delineation yet |
+| [`server/`](server/README.md) | experimental Swift host that streams a test scene |
 | `prototype/minimal/` | Python probe for trying things against a real host |
 
 The client runs immersed on visionOS and as a windowed viewer on macOS. Windows and Android are planned and the code is arranged for them (see also: [docs/client-architecture.md](docs/client-architecture.md)).

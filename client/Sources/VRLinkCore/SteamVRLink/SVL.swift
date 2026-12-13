@@ -154,13 +154,13 @@ public enum SVL {
 /// received (observed in Steam Link 2.0.25 and capture `vr14`). Under minor
 /// version 14, a host recreates its UDP socket every two seconds if its probes
 /// go unanswered.
-enum LinkProbe {
-    static let mark: UInt32 = 0x459B_4C33
-    static let kind: UInt32 = 2
-    static let request: UInt32 = 1, answer: UInt32 = 2
+public enum LinkProbe {
+    public static let mark: UInt32 = 0x459B_4C33
+    public static let kind: UInt32 = 2
+    public static let request: UInt32 = 1, answer: UInt32 = 2
 
     /// Returns an echo reply if `datagram` is a link-probe request, or nil otherwise.
-    static func reply(to datagram: Bytes) -> Bytes? {
+    public static func reply(to datagram: Bytes) -> Bytes? {
         guard datagram.count >= 12, datagram.integer(at: 0) as UInt32 == mark,
               datagram.integer(at: 4) as UInt32 == kind, datagram.integer(at: 8) as UInt32 == request
         else { return nil }
@@ -170,7 +170,7 @@ enum LinkProbe {
     }
 
     /// Returns true if `datagram` is a link probe (request or reply) rather than an SVL datagram.
-    static func isProbe(_ datagram: Bytes) -> Bool {
+    public static func isProbe(_ datagram: Bytes) -> Bool {
         datagram.count >= 12 && datagram.integer(at: 0) as UInt32 == mark
     }
 }

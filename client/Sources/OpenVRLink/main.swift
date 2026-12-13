@@ -214,13 +214,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let searcher = UDPSocket() else { throw BroadcastError.noReply }
         let hosts = Broadcast.discover(searcher, deviceID: identity.deviceID)
         for found in hosts {
-            print("  \(found.hostname) at \(found.address)\(found.offersVRLink ? "" : " (no VR Link)")")
+            print("  \(found.hostname)\(found.isOpenVRLinkHost ? " (OpenVRLink)" : "") at \(found.address)\(found.offersVRLink ? "" : " (no VR Link)")")
         }
         // Prefer a host this device is already paired with.
         let usable = hosts.filter(\.offersVRLink)
         guard let chosen = usable.first(where: { identity.isPaired(withHost: $0.clientID) }) ?? usable.first
         else { throw BroadcastError.noReply }
-        return chosen.address
+        return chosen.isOpenVRLinkHost ? "\(chosen.address):\(chosen.port)" : chosen.address
     }
 
     /// Finds a host, pairs with it if needed, and starts streaming. Runs on a
@@ -228,9 +228,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func connect(profile: DeviceProfile) {
         do {
             var address = try hostAddress ?? findHost()
-            // Allow "address:port" when testing against a WiVRn host on a non-default port.
+            // Allow "address:port" for a WiVRn host on a non-default port or an OpenVRLink host running alongside Steam.
             var port: UInt16?
-            if wivrn, let colon = address.lastIndex(of: ":"), let given = UInt16(address[address.index(after: colon)...]) {
+            if let colon = address.lastIndex(of: ":"), let given = UInt16(address[address.index(after: colon)...]) {
                 port = given
                 address = String(address[..<colon])
             }
@@ -309,7 +309,7 @@ let quitSignals = [SIGTERM, SIGINT].map { number -> DispatchSourceSignal in
     return source
 }
 // Supported CLI options:
-//   [host address]    Optional host IP or hostname (with optional :port for WiVRn)
+//   [host address]    Optional host IP or hostname (with optional :port for WiVRn or 27136 for OpenVRLink)
 //   --mic             Stream microphone audio to the host
 //   --loss <percent>  Drop a percentage of incoming video/audio packets to test loss recovery
 //   --wivrn           Connect to a WiVRn host instead of Steam

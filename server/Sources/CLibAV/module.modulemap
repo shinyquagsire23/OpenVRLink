@@ -1,0 +1,5 @@
+module CLibAV [system] {
+    header "shim.h"
+    link "avcodec"
+    export *
+}

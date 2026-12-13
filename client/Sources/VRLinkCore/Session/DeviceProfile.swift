@@ -45,31 +45,31 @@ public struct DeviceProfile {
 
     public init() {}
 
-    enum ValueID {
-        static let clientInstance: UInt8 = 0x01, hostInstance: UInt8 = 0x02
-        static let projection: UInt8 = 0x04, chaperone: UInt8 = 0x05, capabilities: UInt8 = 0x06, eyeToHead: UInt8 = 0x08
-        static let eyePixels: UInt8 = 0x09
-        static let requestedFrameTime: UInt8 = 0x0C
-        static let staticHMD: UInt8 = 0x0D, powerHMD: UInt8 = 0x10
-        static func staticController(_ side: Side) -> UInt8 { side == .left ? 0x0E : 0x0F }
-        static func powerController(_ side: Side) -> UInt8 { side == .left ? 0x11 : 0x12 }
-        static let focusEvent: UInt8 = 0x13, hostDefaults: UInt8 = 0x15, audioCapabilities: UInt8 = 0x18
-        static let availableRates: UInt8 = 0x20, displayRateRequest: UInt8 = 0x21
-        static let versionString: UInt8 = 0x22, propRefresh: UInt8 = 0x2B
+    public enum ValueID {
+        public static let clientInstance: UInt8 = 0x01, hostInstance: UInt8 = 0x02
+        public static let projection: UInt8 = 0x04, chaperone: UInt8 = 0x05, capabilities: UInt8 = 0x06, eyeToHead: UInt8 = 0x08
+        public static let eyePixels: UInt8 = 0x09
+        public static let requestedFrameTime: UInt8 = 0x0C
+        public static let staticHMD: UInt8 = 0x0D, powerHMD: UInt8 = 0x10
+        public static func staticController(_ side: Side) -> UInt8 { side == .left ? 0x0E : 0x0F }
+        public static func powerController(_ side: Side) -> UInt8 { side == .left ? 0x11 : 0x12 }
+        public static let focusEvent: UInt8 = 0x13, hostDefaults: UInt8 = 0x15, audioCapabilities: UInt8 = 0x18
+        public static let availableRates: UInt8 = 0x20, displayRateRequest: UInt8 = 0x21
+        public static let versionString: UInt8 = 0x22, propRefresh: UInt8 = 0x2B
         /// Sent by the host when SteamVR requests a recenter (docs/svl-values/vte-id-table.md).
-        static let recenter: UInt8 = 0x16
+        public static let recenter: UInt8 = 0x16
         /// Sent by the host: non-zero while a scene application is running, and zero
         /// when idle in the SteamVR grid (docs/svl-values/vte-id-table.md; inferred).
-        static let sceneApplicationRunning: UInt8 = 0x35
+        public static let sceneApplicationRunning: UInt8 = 0x35
         /// Sent by the client to configure host chroma-key passthrough (`chromaKey(_:)`).
-        static let chromaKey: UInt8 = 0x33
+        public static let chromaKey: UInt8 = 0x33
         /// Sent by the client in reply to `roomViewRequest`: `u32`, non-zero while passthrough is active.
-        static let roomViewEnabled: UInt8 = 0x34
+        public static let roomViewEnabled: UInt8 = 0x34
         /// Sent by the host: `u32`, non-zero to request passthrough behind chroma-keyed frames.
-        static let roomViewRequest: UInt8 = 0x36
+        public static let roomViewRequest: UInt8 = 0x36
         /// Sent by the host: 8-byte payload whose first byte is the per-application chroma key threshold
         /// scaled to `0...128` (`round(chromaKeyNoiseFloor * 255)`; `0` uses the client default).
-        static let chromaKeyNoiseFloor: UInt8 = 0x37
+        public static let chromaKeyNoiseFloor: UInt8 = 0x37
     }
 
     /// Serializes `VTE_StaticProps_t` (1161 bytes), which describes a device to SteamVR using nine

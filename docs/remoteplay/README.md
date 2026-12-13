@@ -16,6 +16,7 @@ launching `vrlink`.
 | [session-request.md](session-request.md) | starting a session and obtaining `sArgs` |
 | [vr-vs-flat.md](vr-vs-flat.md) | differences between flat Steam Link and VR Link |
 | [messages.md](messages.md) | protobuf message and enum schemas used by the VR path |
+| [host-handoff.md](host-handoff.md) | how `driver_vrlink` passes the session string to Steam on the host |
 
 This layer produces a single session string, `sArgs`, which provides the host
 address, UDP port, and per-session key to the SVL transport
